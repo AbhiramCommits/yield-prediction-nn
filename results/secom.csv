@@ -1,0 +1,7 @@
+split,model,roc_auc,average_precision,failures_found_in_top_10pct,roc_auc_sd
+"random, 5x5 folds",Logistic regression,0.717,0.165,0.264,0.055
+"random, 5x5 folds",Random forest,0.75,0.194,0.283,0.048
+"random, 5x5 folds",Neural network,0.701,0.161,0.269,0.059
+"train on first 70%, test on last 30%",Logistic regression,0.568,0.077,0.115,
+"train on first 70%, test on last 30%",Random forest,0.561,0.069,0.038,
+"train on first 70%, test on last 30%",Neural network,0.54,0.063,0.077,

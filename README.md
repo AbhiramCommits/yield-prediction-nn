@@ -1,10 +1,10 @@
 # Yield Prediction using Neural Networks
 
-A machine learning pipeline for predicting semiconductor deposition yield from process parameters using PyTorch neural networks.
+Predicting semiconductor yield with PyTorch neural networks and simpler baselines, first on synthetic deposition data, then on the real UCI SECOM data.
 
 ## Motivation
 
-Semiconductor manufacturing yield is a critical metric directly impacting fab profitability. Traditional statistical process control methods offer limited predictive power when process variables interact nonlinearly. This project explores whether feedforward neural networks can match or exceed the performance of conventional regression approaches and random forest ensembles on a synthetic yield prediction task, with the goal of establishing a reproducible benchmark for ML-driven process optimization.
+Semiconductor manufacturing yield is a critical metric directly impacting fab profitability. Traditional statistical process control methods offer limited predictive power when process variables interact nonlinearly. This project explores whether feedforward neural networks can match or exceed the performance of conventional regression approaches and random forest ensembles, on a synthetic task and on real production data.
 
 ## Dataset
 
@@ -54,7 +54,7 @@ Linear(32, 1)  -->  Yield (%)
 - **Batch size:** 64
 - **Epochs:** 50 (tuned)
 
-## Results
+## Results on synthetic data
 
 | Model | RMSE | R² |
 |---|---|---|
@@ -62,9 +62,27 @@ Linear(32, 1)  -->  Yield (%)
 | Ridge Regression | 3.83 | 0.839 |
 | Random Forest | 3.58 | 0.859 |
 | **Neural Network (ours)** | **3.56** | **0.861** |
-| Chen et al. (2023) — benchmark | — | 0.84 |
 
-The tuned neural network achieves the best performance across all metrics, surpassing the random forest baseline and the literature benchmark. Deposition time is the most important predictor by permutation importance (R² decrease ≈ 0.88), followed by chamber pressure and temperature.
+The neural network and the random forest are practically tied. The target is a formula plus noise, so these scores say nothing about a real fab. Deposition time is the most important predictor by permutation importance (R² decrease ≈ 0.88), followed by chamber pressure and temperature.
+
+## Results on real data (SECOM)
+
+[SECOM](https://archive.ics.uci.edu/dataset/179/secom) has 1,567 production units with 590 sensor readings each; 104 units failed. The
+task is pass or fail, so the network gets one classification output. ROC AUC is 0.5 for guessing and 1 for a perfect ranking.
+
+| Model | ROC AUC, random splits | ROC AUC, later units | Failures found in the riskiest 10%, random splits | Same, later units |
+|---|---|---|---|---|
+| Logistic regression | 0.717 ± 0.055 | **0.568** | 26% | **12%** |
+| Random forest | **0.750** ± 0.048 | 0.561 | **28%** | 4% |
+| Neural network | 0.701 ± 0.059 | 0.540 | 27% | 8% |
+
+- **Random splits:** 5-fold cross-validation, repeated five times, mean ± standard deviation over the 25 test folds.
+- **Later units:** trained on the first 70% in time order, tested on the last 30%. This is how such a model would be used.
+- **No model here is ready to use.** Picking units at random would find 10% of the failures in 10% of the units. On later units the models
+  are close to that. With only 26 failures in that part, the gaps between the models are not meaningful.
+- **The neural network does not win on real data.**
+
+Settings were chosen once and not tuned on these results. Table: [`results/secom.csv`](results/secom.csv).
 
 ## How to Reproduce
 
@@ -92,7 +110,13 @@ python src/baseline_models.py
 python src/hyperparam_tuning.py
 ```
 
-### 5. Explore notebooks
+### 5. Run the real-data experiment
+
+```bash
+python src/secom.py   # downloads SECOM (2 MB) on the first run
+```
+
+### 6. Explore notebooks
 
 ```bash
 jupyter notebook notebooks/
@@ -102,7 +126,13 @@ jupyter notebook notebooks/
 |---|---|
 | `01_eda.ipynb` | Exploratory data analysis — distributions, correlations, pairplots |
 | `02_results_analysis.ipynb` | Loss curves, predictions, permutation importance |
-| `03_paper_reproduction.ipynb` | Structured academic notebook with full methodology |
+| `03_paper_reproduction.ipynb` | Methodology of the synthetic experiment, written up like a paper |
+
+## What I learned
+
+- **How you split the data can change the answer.** The random forest scored 0.75 with random splits and 0.56 on later units. The process
+  drifts, and random splits let the model see units from the same period it is tested on.
+- **A synthetic score does not carry over.** The network reached R² 0.86 on data I generated and ranked last on real sensors.
 
 ## Folder Structure
 
@@ -116,7 +146,8 @@ yield-prediction-nn/
 │   ├── generate_data.py          # Synthetic data generation
 │   ├── baseline_models.py        # Linear/Ridge/RandomForest baselines
 │   ├── neural_net.py             # Initial PyTorch model training
-│   └── hyperparam_tuning.py      # Grid search + best model training
+│   ├── hyperparam_tuning.py      # Grid search + best model training
+│   └── secom.py                  # Real-data experiment (UCI SECOM)
 ├── notebooks/
 │   ├── 01_eda.ipynb              # Exploratory data analysis
 │   ├── 02_results_analysis.ipynb # Best model analysis
